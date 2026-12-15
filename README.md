@@ -244,3 +244,326 @@ Measured results will be added after benchmarking.
 - Docker containerization
 - Continuous integration
 - Secure cloud deployment
+
+
+## Mathematical Foundations & Retrieval Algorithms
+
+ScholarFlow combines dense semantic retrieval, sparse
+lexical retrieval, rank fusion, neural reranking, and
+context-conditioned language generation.
+
+### 1. Document Chunking
+
+Research documents are divided into overlapping chunks
+to preserve contextual continuity.
+
+$$
+S=L-O
+$$
+
+$$
+N=\max\left(1,\left\lceil
+\frac{T-L}{L-O}
+\right\rceil+1\right)
+$$
+
+Where:
+
+- $T$ = document length
+- $L$ = chunk size
+- $O$ = overlap size
+- $S$ = sliding window stride
+- $N$ = number of chunks under fixed-window chunking
+
+### 2. Dense Semantic Embeddings
+
+Sentence Transformers encode document chunks and user
+queries into a shared vector space.
+
+$$
+\mathbf{e}_i=f_\theta(c_i)
+\in\mathbb{R}^{384}
+$$
+
+$$
+\mathbf{e}_q=f_\theta(q)
+$$
+
+The resulting embedding vectors capture contextual
+and semantic relationships between research concepts.
+
+### 3. Cosine Similarity
+
+Semantic relevance can be measured using cosine
+similarity between query and document embeddings.
+
+$$
+\operatorname{sim}(q,d)=
+\frac{\mathbf{e}_q^\top\mathbf{e}_d}
+{\|\mathbf{e}_q\|_2\|\mathbf{e}_d\|_2}
+$$
+
+For L2-normalized embeddings:
+
+$$
+\operatorname{sim}(q,d)=
+\hat{\mathbf{e}}_q^\top\hat{\mathbf{e}}_d
+$$
+
+### 4. FAISS Vector Search
+
+FAISS enables efficient nearest-neighbor retrieval
+over document embeddings.
+
+The inner-product retrieval objective is:
+
+$$
+D_k(q)=
+\operatorname{TopK}_{d_i\in D}
+\left(\mathbf{e}_q^\top\mathbf{e}_i\right)
+$$
+
+For normalized embeddings, inner-product ranking
+is equivalent to cosine-similarity ranking.
+
+### 5. BM25 Sparse Retrieval
+
+BM25 complements semantic retrieval with lexical
+matching and document-length normalization.
+
+$$
+\operatorname{BM25}(q,d)=
+\sum_{t\in q}
+\operatorname{IDF}(t)
+\frac{f(t,d)(k_1+1)}
+{f(t,d)+k_1
+\left(1-b+b\frac{|d|}{\operatorname{avgdl}}\right)}
+$$
+
+A common inverse document frequency formulation is:
+
+$$
+\operatorname{IDF}(t)=
+\log\left(
+1+\frac{N-n_t+0.5}{n_t+0.5}
+\right)
+$$
+
+Where:
+
+- $f(t,d)$ = term frequency
+- $N$ = number of indexed documents
+- $n_t$ = documents containing term $t$
+- $k_1$ = term-frequency saturation parameter
+- $b$ = document-length normalization parameter
+- $\operatorname{avgdl}$ = average document length
+
+### 6. Reciprocal Rank Fusion
+
+Dense and sparse retrieval rankings are combined
+using Reciprocal Rank Fusion (RRF).
+
+$$
+\operatorname{RRF}(d)=
+\sum_{r\in R}
+\frac{1}{k+r(d)}
+$$
+
+For two retrieval systems:
+
+$$
+\operatorname{RRF}(d)=
+\frac{1}{k+r_{\text{FAISS}}(d)}
++
+\frac{1}{k+r_{\text{BM25}}(d)}
+$$
+
+Only rankings containing the document contribute
+to its fusion score.
+
+RRF combines rankings without requiring their
+original relevance scores to share the same scale.
+
+### 7. Cross-Encoder Reranking
+
+A cross-encoder jointly processes each query and
+candidate passage to estimate relevance.
+
+$$
+s_i=g_\phi(q,d_i)
+$$
+
+$$
+D_{\text{final}}=
+\operatorname{TopK}_{d_i\in D_{\text{candidate}}}
+(s_i)
+$$
+
+This creates a multi-stage retrieval pipeline:
+
+Dense Retrieval + Sparse Retrieval
+→ Rank Fusion → Neural Reranking
+
+### 8. Conversational Query Rewriting
+
+Context-dependent questions are transformed into
+standalone research queries.
+
+$$
+q'=f_{\text{LLM}}(q,H)
+$$
+
+Where $H$ represents recent conversation history.
+
+Standalone questions can bypass rewriting to
+reduce unnecessary LLM calls.
+
+### 9. Retrieval-Augmented Generation
+
+The final answer is conditioned on the user query,
+retrieved research evidence, and conversation history.
+
+$$
+C=\{d_1,d_2,\ldots,d_k\}
+$$
+
+$$
+P_\theta(y\mid q,C,H)=
+\prod_{t=1}^{T}
+P_\theta(y_t\mid y_{<t},q,C,H)
+$$
+
+Where:
+
+- $q$ = user query
+- $C$ = retrieved research context
+- $H$ = conversation history
+- $y$ = generated answer
+- $\theta$ = language model parameters
+
+### 10. Structured Quiz Validation
+
+A generated quiz is accepted only when its
+structural constraints are satisfied.
+
+$$
+|Q|=10
+$$
+
+$$
+\forall q_i\in Q,\quad
+|\operatorname{Options}(q_i)|=4
+$$
+
+$$
+a_i\in\{0,1,2,3\}
+$$
+
+$$
+p_i\in P_{\text{retrieved}}
+$$
+
+Where $a_i$ is the correct answer index and
+$p_i$ is the cited PDF page.
+
+Invalid outputs are rejected and regenerated
+using bounded retries.
+
+Structural validation does not guarantee
+factual correctness.
+
+### 11. Learning Analytics
+
+Individual quiz accuracy:
+
+$$
+A_i=\frac{c_i}{n_i}\times100
+$$
+
+Overall weighted accuracy:
+
+$$
+A_{\text{overall}}=
+\frac{\sum_{i=1}^{m}c_i}
+{\sum_{i=1}^{m}n_i}\times100
+$$
+
+Where $c_i$ is the number of correct answers
+and $n_i$ is the number of questions.
+
+### 12. Latency Benchmarking
+
+End-to-end response latency can be decomposed as:
+
+$$
+T_{\text{total}}\approx
+T_{\text{rewrite}}+
+T_{\text{retrieve}}+
+T_{\text{rerank}}+
+T_{\text{generate}}+
+T_{\text{overhead}}
+$$
+
+Average retrieval latency:
+
+$$
+\bar{T}=\frac{1}{N}\sum_{i=1}^{N}T_i
+$$
+
+Time to first token:
+
+$$
+TTFT=t_{\text{first token}}-t_{\text{request}}
+$$
+
+Token generation throughput:
+
+$$
+TPS=\frac{N_{\text{generated tokens}}}
+{T_{\text{generation}}}
+$$
+
+### 13. Retrieval Evaluation Metrics
+
+The following metrics define the planned
+retrieval-quality evaluation framework.
+
+**Precision@K**
+
+$$
+P@K=
+\frac{|\text{Relevant}\cap\text{Retrieved}_K|}{K}
+$$
+
+**Recall@K**
+
+$$
+R@K=
+\frac{|\text{Relevant}\cap\text{Retrieved}_K|}
+{|\text{Relevant}|}
+$$
+
+**Mean Reciprocal Rank (MRR)**
+
+$$
+MRR=\frac{1}{N}
+\sum_{i=1}^{N}\frac{1}{r_i}
+$$
+
+Queries with no relevant retrieved result
+contribute zero to MRR.
+
+**Normalized Discounted Cumulative Gain**
+
+$$
+DCG@K=
+\sum_{i=1}^{K}
+\frac{2^{rel_i}-1}{\log_2(i+1)}
+$$
+
+$$
+nDCG@K=\frac{DCG@K}{IDCG@K}
+$$
+
+These metrics require annotated relevance judgments.
+Retrieval accuracy results are pending evaluation.
