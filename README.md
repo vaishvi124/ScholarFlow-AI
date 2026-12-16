@@ -199,24 +199,70 @@ Backend API: http://127.0.0.1:8000/docs
 | POST | /quiz/save | Save quiz results |
 | GET | /dashboard | Learning analytics |
 
-## Performance Evaluation
 
-The retrieval pipeline includes benchmarking support
-for semantic search, hybrid retrieval, and reranking.
+## Performance Benchmarking
+
+The retrieval pipeline was benchmarked locally using
+the research paper "Grasper: A High Performance
+Distributed System for OLAP on Property Graphs."
+
+### Experimental Setup
+
+- Hardware: Apple MacBook Air
+- Document length: 14 PDF pages
+- Indexed document chunks: 122
+- Embedding dimensionality: 384
+- Evaluation queries: 5
+- Hybrid retrieval candidates: 10
+- Final reranked passages: 5
+
+### Measured Results
+
+| Metric | Result |
+|---|---:|
+| Document chunks | 122 |
+| Embedding dimensions | 384 |
+| Average semantic retrieval latency | 351 ms |
+| Average hybrid retrieval latency | 6 ms |
+| Average cross-encoder reranking latency | 633 ms |
+| Combined hybrid retrieval and reranking | 639 ms |
+
+### Performance Analysis
+
+- Hybrid retrieval averaged 6 ms in this benchmark.
+- The cross-encoder reranking stage represents
+  the largest measured retrieval overhead.
+- Persistent vector indexes avoid repeated
+  document embedding computation.
+- Conditional query rewriting reduces unnecessary
+  LLM requests.
+- Token streaming improves perceived responsiveness.
+
+### Reproducibility
+
+Run the benchmark using:
 
 ```bash
 python benchmark_rag.py
 ```
 
-Evaluation areas:
+Provide the path to a locally available research PDF.
 
-- Retrieval latency
-- Vector indexing performance
-- Time to first token
-- LLM token consumption
-- Structured output validation
+### Benchmark Limitations
 
-Measured results will be added after benchmarking.
+Results represent a small-scale local benchmark
+using five queries on one research document.
+
+Model initialization, caching, and execution order
+may influence the measured latency.
+
+These results exclude LLM generation, network
+latency, and conversational query rewriting.
+
+Retrieval accuracy metrics, including Precision@K,
+Recall@K, MRR, and nDCG, require further evaluation
+using annotated relevance judgments.
+
 
 ## Engineering Highlights
 
@@ -567,3 +613,89 @@ $$
 
 These metrics require annotated relevance judgments.
 Retrieval accuracy results are pending evaluation.
+
+## End-to-End Technical Implementation
+
+### 1. Research Discovery and Ingestion
+
+The React frontend communicates with the FastAPI
+backend through REST APIs. Research agents discover
+academic papers and retrieve available PDFs.
+
+Users can also upload research documents directly.
+
+### 2. Document Processing and Indexing
+
+- Extract text and preserve PDF page metadata.
+- Divide documents into overlapping chunks.
+- Generate dense embeddings using Sentence Transformers.
+- Store embeddings in persistent FAISS indexes.
+- Build a BM25 index for lexical retrieval.
+
+### 3. Hybrid Retrieval Pipeline
+
+- Rewrite context-dependent conversational queries.
+- Perform dense semantic and sparse lexical retrieval.
+- Combine candidate rankings using Reciprocal Rank Fusion.
+- Apply cross-encoder reranking.
+- Select relevant passages for LLM generation.
+
+### 4. Evidence-Conditioned Generation
+
+GPT-4.1-mini receives retrieved research passages,
+conversation history, and the student's question.
+
+Responses include technical explanations, mathematical
+notation, practical examples, and PDF page citations.
+
+### 5. Real-Time Communication
+
+FastAPI StreamingResponse delivers generated text
+incrementally over HTTP.
+
+The React frontend consumes the response using
+ReadableStream and TextDecoder, progressively
+rendering the mentor's explanation.
+
+### 6. Structured Output Validation
+
+Quiz responses are validated before being displayed.
+
+The validation pipeline checks:
+
+- Exactly 10 questions
+- Four options per question
+- Valid correct-answer indices
+- Duplicate questions
+- Answer explanations
+- Retrieved PDF page references
+
+Invalid responses trigger bounded regeneration attempts.
+
+### 7. Persistent Learning State
+
+SQLite stores research paper metadata, learning
+sessions, conversation history, and quiz results.
+
+Saved PDFs and FAISS indexes enable users to resume
+previous research sessions without repeating ingestion.
+
+### 8. Learning Analytics
+
+The dashboard aggregates saved quiz attempts,
+calculates weighted accuracy, and visualizes
+historical learning performance.
+
+## Engineering Optimizations
+
+| Optimization | Purpose |
+|---|---|
+| Persistent FAISS indexes | Avoid repeated embedding computation |
+| Hybrid retrieval | Combine semantic and lexical relevance |
+| Cross-encoder reranking | Refine candidate ranking |
+| Conditional query rewriting | Reduce unnecessary LLM calls |
+| Bounded conversation history | Control context size |
+| Token streaming | Improve perceived responsiveness |
+| Structured validation | Prevent malformed quiz outputs |
+| Bounded retries | Handle invalid LLM responses |
+| Latency instrumentation | Measure pipeline performance |
