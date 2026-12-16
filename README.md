@@ -11,6 +11,19 @@
 ![RAG](https://img.shields.io/badge/Architecture-Hybrid_RAG-purple)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
 
+## Application Demo
+
+[![Watch Demo](https://img.shields.io/badge/Watch-Application_Demo-7C3AED?style=for-the-badge&logo=googledrive&logoColor=white)](https://drive.google.com/file/d/1U5ZsdJCD0X3ySr1MGku3ge1NhDCcf37O/view?usp=drive_link)
+
+The demonstration showcases:
+
+- Academic research discovery and PDF ingestion
+- Hybrid Conversational RAG
+- AI-powered research explanations
+- Interactive quizzes and answer feedback
+- Persistent research library
+- Learning analytics dashboard
+
 **An AI-powered research intelligence and personalized learning platform built using Hybrid Conversational Retrieval-Augmented Generation (RAG).**
 
 ScholarFlow transforms academic research papers into interactive, context-aware learning experiences. It combines dense semantic retrieval, sparse lexical retrieval, neural reranking, conversational memory, and large language models to help users discover, understand, and critically analyze complex research literature.
