@@ -1,12 +1,13 @@
 
+import re
+import time
 from pathlib import Path
-from llm import ask_ai, chat_ai
+
+from llm import ask_ai, chat_ai, stream_ai
 from rag.hybrid import HybridRetriever
 from rag.reranker import rerank_chunks
 from rag.quiz_validator import validate_quiz
-from llm import stream_ai
-import time
-import re
+
 
 class ConversationalRAG:
 
@@ -23,39 +24,39 @@ class ConversationalRAG:
             / "mentor_prompt.txt"
         ).read_text(encoding="utf-8")
 
-        def rewrite_question(self, question):
+    def rewrite_question(self, question):
 
-            if not self.history:
+        if not self.history:
+            return question
+
+        normalized = question.lower().strip()
+
+        contextual_words = (
+            r"\b(it|this|that|they|them|these|those|"
+            r"previous|above|again|continue|deeper|"
+            r"example|differently|more|simpler)\b"
+        )
+
+        if not re.search(contextual_words, normalized):
+            if len(normalized.split()) >= 6:
+                print("Skipping query rewriting.")
                 return question
 
-            normalized = question.lower().strip()
+        prompt = f"""
+        Rewrite the latest question into a standalone
+        research question.
 
-            contextual_words = (
-                r"\b(it|this|that|they|them|these|those|"
-                r"previous|above|again|continue|deeper|"
-                r"example|differently|more|simpler)\b"
-            )
+        Recent conversation:
+        {self.history[-4:]}
 
-            if not re.search(contextual_words, normalized):
-                if len(normalized.split()) >= 6:
-                    print("Skipping query rewriting.")
-                    return question
+        Question:
+        {question}
 
-            prompt = f"""
-            Rewrite the latest question into a standalone
-            research question.
+        Preserve the original intent.
+        Return only the rewritten question.
+        """
 
-            Recent conversation:
-            {self.history[-4:]}
-
-            Question:
-            {question}
-
-            Preserve the original intent.
-            Return only the rewritten question.
-            """
-
-            return ask_ai(prompt).strip() or question
+        return ask_ai(prompt).strip() or question
 
     def ask(self, question):
 
@@ -79,13 +80,18 @@ class ConversationalRAG:
         needs_quiz = initial_lesson or quiz_requested
 
         if quiz_requested:
-                rewritten_question = (
-                    "Research paper motivation, methodology, "
-                    "architecture, algorithms, results, "
-                    "contributions and limitations."
+
+            rewritten_question = (
+                "Research paper motivation, methodology, "
+                "architecture, algorithms, results, "
+                "contributions and limitations."
             )
+
         else:
-                rewritten_question = self.rewrite_question(question)
+
+            rewritten_question = self.rewrite_question(
+                question
+            )
 
         candidates = self.retriever.search(
             rewritten_question,
@@ -142,6 +148,7 @@ class ConversationalRAG:
             """
 
             if initial_lesson:
+
                 system_prompt += """
 
                 First introduce and explain the paper.
@@ -149,6 +156,7 @@ class ConversationalRAG:
                 """
 
             else:
+
                 system_prompt += """
 
                 Provide the requested quiz directly.
@@ -225,6 +233,7 @@ class ConversationalRAG:
                 )
 
             if not valid:
+
                 return (
                     "Unable to generate a valid 10-question "
                     "quiz. Please try Quiz me again."
@@ -241,11 +250,14 @@ class ConversationalRAG:
         })
 
         return answer
+
     def stream_ask(self, question):
 
         start = time.perf_counter()
 
-        rewritten_question = self.rewrite_question(question)
+        rewritten_question = self.rewrite_question(
+            question
+        )
 
         print(
             f"Query rewriting: "

@@ -5,6 +5,10 @@ import Mentor from "./Mentor";
 import Library from "./Library";
 import Dashboard from "./Dashboard";
 
+const API =
+  import.meta.env.VITE_API_URL ||
+  "http://127.0.0.1:8000";
+
 function App() {
   const [topic, setTopic] = useState("");
   const [papers, setPapers] = useState([]);
@@ -13,12 +17,11 @@ function App() {
   const [searched, setSearched] = useState(false);
   const [page, setPage] = useState("search");
   const [selectedPaper, setSelectedPaper] = useState(null);
-  
 
   async function searchPapers(event) {
     event.preventDefault();
 
-    if (!topic.trim()) return;
+    if (!topic.trim() || loading) return;
 
     setLoading(true);
     setError("");
@@ -27,7 +30,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `http://127.0.0.1:8000/search?topic=${encodeURIComponent(topic)}`
+        `${API}/search?topic=${encodeURIComponent(topic)}`
       );
 
       if (!response.ok) {
@@ -36,180 +39,340 @@ function App() {
 
       const data = await response.json();
 
-      setPapers(data.papers);
+      setPapers(data.papers || []);
       setSearched(true);
+
     } catch {
-      setError("Unable to search. Check your Python backend.");
+      setError(
+        "Unable to search. Please check your Python backend."
+      );
     } finally {
       setLoading(false);
     }
   }
-  if (page === "dashboard") {
+
+  function openPaper(paper) {
+    setSelectedPaper(paper);
+    setPage("mentor");
+  }
+
+  function uploadPaper() {
+    setSelectedPaper(null);
+    setPage("mentor");
+  }
+
   return (
     <div className="app">
-      <header>
-        <h2>ScholarFlow AI</h2>
 
-        <button onClick={() => setPage("library")}>
-          My Library
-        </button>
+      <header className="sf-navbar">
+
+        <div
+          className="sf-brand"
+          onClick={() => setPage("search")}
+        >
+          <div className="sf-logo">S</div>
+
+          <div>
+            <h2>ScholarFlow<span> AI</span></h2>
+            <small>Research Intelligence</small>
+          </div>
+        </div>
+
+        <nav className="sf-navigation">
+
+          <button
+            className={page === "search" ? "active" : ""}
+            onClick={() => setPage("search")}
+          >
+            Discover
+          </button>
+
+          <button
+            className={page === "library" ? "active" : ""}
+            onClick={() => setPage("library")}
+          >
+            My Library
+          </button>
+
+          <button
+            className={page === "dashboard" ? "active" : ""}
+            onClick={() => setPage("dashboard")}
+          >
+            Dashboard
+          </button>
+
+        </nav>
+
       </header>
 
       <main>
-        <Dashboard
-          onBack={() => setPage("search")}
-        />
-      </main>
-    </div>
-  );
-}
-    if (page === "library") {
-    return (
-      <div className="app">
-        <header>
-          <h2>ScholarFlow AI</h2>
-          <button onClick={() => setPage("library")}>
-  My Library
-</button>
-        </header>
 
-        <main>
+        {page === "dashboard" && (
+          <Dashboard
+            onBack={() => setPage("search")}
+          />
+        )}
+
+        {page === "library" && (
           <Library
             onBack={() => setPage("search")}
             onResume={(paper) => {
-            setSelectedPaper({
-            ...paper,
-            resume: true
-  });
+              setSelectedPaper({
+                ...paper,
+                resume: true
+              });
 
-            setPage("mentor");
-}}
+              setPage("mentor");
+            }}
           />
-        </main>
-      </div>
-    );
-  }
-  if (page === "mentor") {
-    return (
-      <div className="app">
-        <header>
-          <h2>ScholarFlow AI</h2>
-          <button onClick={() => setPage("library")}>
-  My Library
-</button>
-        </header>
-  
-        <main>
-        <Mentor
-  paper={selectedPaper}
-  onBack={() => setPage("search")}
-/>
-        </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className="app">
-     <header>
-  <h2>ScholarFlow AI</h2>
-
-  <button onClick={() => setPage("library")}>
-    My Library
-  </button>
-
-  <button onClick={() => setPage("dashboard")}>
-    Dashboard
-  </button>
-
-  <span>Your Personal Research Assistant</span>
-</header>
-
-      <main>
-        <section className="hero">
-          <h1>Discover. Understand. Research.</h1>
-
-          <p>
-            Find academic papers and explore research
-            with your personal AI mentor.
-          </p>
-
-          <form onSubmit={searchPapers}>
-            <input
-              type="text"
-              placeholder="Enter a research topic..."
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-            />
-
-            <button disabled={loading}>
-              {loading ? "Searching..." : "Search"}
-            </button>
-          </form>
-        </section>
-        <div className="upload-box">
-        <h2>Already have a research paper?</h2>
-
-  <p>
-    Upload your PDF and learn with your
-    personal AI research mentor.
-  </p>
-
-  <button onClick={() => {
-  setSelectedPaper(null);
-  setPage("mentor");
-}}>
-  Upload PDF & Start Learning
-</button>
-</div>
-
-        {error && <p className="error">{error}</p>}
-
-        {searched && (
-          <h3>{papers.length} research papers found</h3>
         )}
 
-        <section className="results">
-          {papers.map((paper, index) => (
-            <article className="paper" key={index}>
-              <span className="source">{paper.source}</span>
+        {page === "mentor" && (
+          <Mentor
+            paper={selectedPaper}
+            onBack={() => setPage("search")}
+          />
+        )}
 
-              <h3>{paper.title}</h3>
+        {page === "search" && (
+          <div className="sf-discovery">
 
-              {paper.doi && (
-                <p>DOI: {paper.doi}</p>
-              )}
+            <section className="sf-hero">
 
-              <div className="links">
-                {paper.url && (
-                  <a href={paper.url}
-                     target="_blank"
-                     rel="noreferrer">
-                    View Paper
-                  </a>
-                )}
-
-                {paper.pdf_url && (
-                  <a href={paper.pdf_url}
-                     target="_blank"
-                     rel="noreferrer">
-                    Open PDF
-                  </a>
-                )}
+              <div className="sf-eyebrow">
+                ✦ AI-POWERED RESEARCH INTELLIGENCE
               </div>
-              <button
-  className="learn-button"
-  onClick={() => {
-    setSelectedPaper(paper);
-    setPage("mentor");
-  }}
->
-  Teach Me This Paper
-</button>
-            </article>
-          ))}
-        </section>
+
+              <h1>
+                Discover knowledge.
+                <br />
+                <span>Understand research.</span>
+              </h1>
+
+              <p>
+                Explore academic literature, master complex
+                concepts, and learn with your personal
+                AI research mentor.
+              </p>
+
+              <form
+                className="sf-search"
+                onSubmit={searchPapers}
+              >
+                <span className="sf-search-icon">⌕</span>
+
+                <input
+                  type="text"
+                  placeholder="Search a research topic..."
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                />
+
+                <button disabled={loading}>
+                  {loading ? "Searching..." : "Search →"}
+                </button>
+              </form>
+
+              <div className="sf-suggestions">
+
+                <span>Explore:</span>
+
+                {[
+                  "Large Language Models",
+                  "Retrieval Augmented Generation",
+                  "Computer Vision",
+                  "Distributed Systems"
+                ].map(item => (
+                  <button
+                    key={item}
+                    onClick={() => setTopic(item)}
+                  >
+                    {item}
+                  </button>
+                ))}
+
+              </div>
+
+            </section>
+
+            <section className="sf-upload">
+
+              <div className="sf-upload-icon">
+                ↥
+              </div>
+
+              <div className="sf-upload-content">
+
+                <h2>Already have a research paper?</h2>
+
+                <p>
+                  Upload a PDF and turn it into an
+                  interactive learning experience.
+                </p>
+
+              </div>
+
+              <button onClick={uploadPaper}>
+                Upload PDF →
+              </button>
+
+            </section>
+
+            {error && (
+              <div className="sf-error">
+                {error}
+              </div>
+            )}
+
+            {loading && (
+              <section className="sf-loading">
+
+                <div className="sf-spinner" />
+
+                <h3>Discovering research papers</h3>
+
+                <p>
+                  Searching academic literature for
+                  your topic...
+                </p>
+
+              </section>
+            )}
+
+            {searched && (
+              <div className="sf-results-heading">
+
+                <div>
+                  <h2>Research Results</h2>
+                  <p>
+                    Explore papers related to your search.
+                  </p>
+                </div>
+
+                <span>
+                  {papers.length} papers found
+                </span>
+
+              </div>
+            )}
+
+            {searched && papers.length === 0 && (
+              <div className="sf-empty">
+                <h3>No research papers found</h3>
+                <p>Try a different research topic.</p>
+              </div>
+            )}
+
+            <section className="sf-results">
+
+              {papers.map((paper, index) => (
+
+                <article
+                  className="sf-paper"
+                  key={`${paper.doi || paper.title}-${index}`}
+                >
+
+                  <div className="sf-paper-meta">
+
+                    <span className="sf-source">
+                      {paper.source || "Research Paper"}
+                    </span>
+
+                    {paper.year && (
+                      <span className="sf-year">
+                        {paper.year}
+                      </span>
+                    )}
+
+                    <span className="sf-paper-number">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+
+                  </div>
+
+                  <h3>{paper.title}</h3>
+
+                  {paper.doi && (
+                    <p className="sf-doi">
+                      DOI: {paper.doi}
+                    </p>
+                  )}
+
+                  {paper.abstract && (
+                    <p className="sf-abstract">
+                      {paper.abstract}
+                    </p>
+                  )}
+
+                  <div className="sf-paper-footer">
+
+                    <div className="sf-paper-links">
+
+                      {paper.url && (
+                        <a
+                          href={paper.url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          ↗ View Paper
+                        </a>
+                      )}
+
+                      {paper.pdf_url && (
+                        <a
+                          href={paper.pdf_url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          ▤ Open PDF
+                        </a>
+                      )}
+
+                    </div>
+
+                    <button
+                      className="sf-teach-button"
+                      onClick={() => openPaper(paper)}
+                    >
+                      <span>✦</span>
+
+                      Teach Me This Paper
+
+                      <span>→</span>
+                    </button>
+
+                    <div className="sf-paper-caption">
+                      AI Mentor · Citations · Interactive Quizzes
+                    </div>
+
+                  </div>
+
+                </article>
+
+              ))}
+
+            </section>
+
+            <footer className="sf-footer">
+
+              <strong>ScholarFlow AI</strong>
+
+              <p>
+                Built for curious minds and
+                research-driven learning.
+              </p>
+
+              <span>
+                Hybrid RAG · Semantic Search · Generative AI
+              </span>
+
+            </footer>
+
+          </div>
+        )}
+
       </main>
+
     </div>
   );
 }
